@@ -606,10 +606,11 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
     const nat = naturalRect.current;
     const containerRect = container.getBoundingClientRect();
 
-    const minDx = containerRect.left - nat.left;
-    const maxDx = containerRect.right - nat.left - nat.width;
-    const minDy = containerRect.top - nat.top;
-    const maxDy = containerRect.bottom - nat.top - nat.height;
+    const pad = 12; // 카드 테두리에 완전히 붙지 않도록 여유
+    const minDx = containerRect.left + pad - nat.left;
+    const maxDx = containerRect.right - pad - nat.left - nat.width;
+    const minDy = containerRect.top + pad - nat.top;
+    const maxDy = containerRect.bottom - pad - nat.top - nat.height;
 
     const dx = minDx + Math.random() * Math.max(maxDx - minDx, 0);
     const dy = minDy + Math.random() * Math.max(maxDy - minDy, 0);
@@ -617,10 +618,25 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
     setDodgeCount((c) => c + 1);
   }, []);
 
+  // 마우스가 버튼에 직접 닿기 전, 근처(반경 90px 안)에만 들어와도 미리 도망감
+  const PROXIMITY_RADIUS = 90;
+  const handleCardMouseMove = useCallback(
+    (e) => {
+      const btn = noBtnRef.current;
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
+      if (dist < PROXIMITY_RADIUS) dodge();
+    },
+    [dodge]
+  );
+
   const noStyle = {
     position: "relative",
     transform: offset ? "translate(" + offset.dx + "px, " + offset.dy + "px)" : "none",
-    transition: "transform 0.18s ease",
+    transition: "transform 0.1s ease",
   };
 
   const handleYes = () => {
@@ -636,13 +652,16 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
 
   return (
     <div key={step} className="card-enter w-full max-w-md mx-auto px-6">
-      <div className="bg-card border border-gray-100 rounded-3xl p-8">
+      <div
+        ref={containerRef}
+        onMouseMove={handleCardMouseMove}
+        className="bg-card border border-gray-100 rounded-3xl p-8"
+      >
         <h2 className="text-center text-xl font-bold tracking-tighter text-gray-800 leading-relaxed mb-6">
           본인은 '{current.name}'{current.particle} 좋아합니까?
         </h2>
 
         <div
-          ref={containerRef}
           className="relative w-full h-20 flex items-center justify-center gap-3"
         >
           <button
@@ -652,16 +671,22 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
             예
           </button>
 
-          <button
-            ref={noBtnRef}
-            style={noStyle}
-            onMouseEnter={dodge}
-            onTouchStart={(e) => { e.preventDefault(); dodge(); }}
-            onClick={dodge}
-            className="px-10 py-3 rounded-xl btn-secondary text-gray-700 font-bold tracking-tighter text-lg select-none z-20"
-          >
-            아니오
-          </button>
+          <div ref={noBtnRef} style={noStyle} className="relative">
+            {/* 버튼보다 한참 더 큰 투명 감지 영역 — 실제로 버튼에 닿기 전에 미리 도망감 */}
+            <div
+              onMouseEnter={dodge}
+              onMouseMove={dodge}
+              onTouchStart={(e) => { e.preventDefault(); dodge(); }}
+              onTouchMove={(e) => { e.preventDefault(); dodge(); }}
+              className="absolute -inset-6"
+            />
+            <button
+              onClick={dodge}
+              className="relative px-10 py-3 rounded-xl btn-secondary text-gray-700 font-bold tracking-tighter text-lg select-none z-20"
+            >
+              아니오
+            </button>
+          </div>
         </div>
 
         {dodgeCount > 0 && (
