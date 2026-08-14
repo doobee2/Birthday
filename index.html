@@ -491,6 +491,25 @@ var e,a,n="function"==typeof Symbol?Symbol:{},t=n.iterator||"@@iterator",r=n.toS
   .btn-primary { background-color: #00AFF0; } /* Skype Blue — 강조 버튼 */
   .btn-secondary { background-color: #BFDAF7; } /* Sierra Blue — 보조 버튼 */
 
+  /* 초기 로딩 스피너 (React 마운트 전까지만 보임) */
+  .boot-loading {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .boot-spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid #BFDAF7;
+    border-top-color: #00AFF0;
+    border-radius: 50%;
+    animation: boot-spin 0.8s linear infinite;
+  }
+  @keyframes boot-spin {
+    to { transform: rotate(360deg); }
+  }
+
   @keyframes taunt-pop {
     0% { opacity: 0; transform: translateY(6px); }
     15% { opacity: 1; transform: translateY(0); }
@@ -504,7 +523,13 @@ var e,a,n="function"==typeof Symbol?Symbol:{},t=n.iterator||"@@iterator",r=n.toS
 </head>
 <body class="min-h-screen">
 
-<div id="root"></div>
+<div id="root">
+  <!-- React/Babel이 화면을 그리기 전까지 잠깐 보여줄 로딩 스피너.
+       root.render() 실행 시 이 내용은 통째로 교체되어 자동으로 사라짐 -->
+  <div class="boot-loading">
+    <div class="boot-spinner"></div>
+  </div>
+</div>
 
 <script type="text/plain" id="app-source">
 
@@ -964,11 +989,14 @@ function StageFinale() {
         </p>
       )}
 
-      {showEnd && (
-        <p className="card-enter text-gray-300 text-center mt-10 text-xs tracking-widest">
-          — 여기까지예요 🤍 —
-        </p>
-      )}
+      {/* 항상 자리(공간)를 미리 잡아두고 opacity만 바꿔서, 나타날 때 위쪽 문구들이
+          레이아웃 재계산으로 밀리지 않고(justify-center 재정렬 없이) 부드럽게 페이드인 */}
+      <p
+        className="text-gray-300 text-center mt-10 text-xs tracking-widest transition-opacity duration-700"
+        style={{ opacity: showEnd ? 1 : 0 }}
+      >
+        — 여기까지예요 🤍 —
+      </p>
     </div>
   );
 }
@@ -1038,6 +1066,18 @@ root.render(<App />);
     runnable.textContent = compiled;
     document.body.appendChild(runnable);
   })();
+</script>
+
+<!--
+  뒤로가기/캐시 복원(bfcache) 시 리액트 state가 그대로 남아있는 걸 방지 —
+  "도망친 횟수" 같은 화면 표시값이 재진입해도 항상 0으로 초기화되도록 강제 새로고침
+-->
+<script>
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) {
+      window.location.reload();
+    }
+  });
 </script>
 </body>
 </html>
