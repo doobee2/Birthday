@@ -510,6 +510,32 @@ var e,a,n="function"==typeof Symbol?Symbol:{},t=n.iterator||"@@iterator",r=n.toS
     to { transform: rotate(360deg); }
   }
 
+  /* 가로모드(눕힌 화면)일 때 세로 카드 레이아웃이 찌그러지지 않도록,
+     본문 대신 회전 안내만 보여줌 */
+  .rotate-hint {
+    display: none;
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    #root { display: none; }
+    .rotate-hint {
+      display: flex;
+      min-height: 100vh;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background-color: #EFF6FC;
+      color: #374151;
+      font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
+      text-align: center;
+      padding: 24px;
+    }
+    .rotate-hint .rotate-emoji {
+      font-size: 3rem;
+      animation: boot-spin 2s ease-in-out infinite alternate;
+    }
+  }
+
   @keyframes taunt-pop {
     0% { opacity: 0; transform: translateY(6px); }
     15% { opacity: 1; transform: translateY(0); }
@@ -529,6 +555,12 @@ var e,a,n="function"==typeof Symbol?Symbol:{},t=n.iterator||"@@iterator",r=n.toS
   <div class="boot-loading">
     <div class="boot-spinner"></div>
   </div>
+</div>
+
+<!-- 가로모드일 때만 CSS 미디어쿼리로 노출되는 회전 안내 (React와 무관하게 항상 존재) -->
+<div class="rotate-hint">
+  <div class="rotate-emoji">📱</div>
+  <p style="font-weight: bold; font-size: 1.1rem;">가로버전은 준비못했어요😓<br />화면을 세로로 돌려주세요!</p>
 </div>
 
 <script type="text/plain" id="app-source">
@@ -617,15 +649,16 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
   const noBtnRef = useRef(null);
   const naturalRect = useRef(null); // 도망치기 전 "원래 자리" 좌표 (한 번만 측정해서 고정)
   const lastDodgeAt = useRef(0); // 짧은 시간 안에 중복 호출되는 것 방지용
+  const lastTouchAt = useRef(0); // 최근 터치 시각 — 터치 직후 합성 마우스 이벤트 무시용
   const [offset, setOffset] = useState(null); // {dx, dy} — 원래 자리 기준 이동량
   const [dodgeCount, setDodgeCount] = useState(0); // 아니오를 누르려고 시도한 횟수
 
   // "아니오"는 flex 흐름에 그대로 두고 transform으로만 이동 (옆 "예" 버튼 위치 안 흔들림)
   const dodge = useCallback(() => {
     // mousemove/touchmove는 짧은 시간에 여러 번 연달아 발생하므로,
-    // 250ms 안의 재호출은 "같은 시도"로 보고 무시 (카운트 중복 방지)
+    // 400ms 안의 재호출은 "같은 시도"로 보고 무시 (카운트 중복 방지)
     const now = Date.now();
-    if (now - lastDodgeAt.current < 250) return;
+    if (now - lastDodgeAt.current < 400) return;
     lastDodgeAt.current = now;
 
     const container = containerRef.current;
@@ -650,6 +683,23 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
     setDodgeCount((c) => c + 1);
   }, []);
 
+  // 터치 이벤트일 때만 실제로 dodge() 실행 + 최근 터치 시각 기록
+  const dodgeFromTouch = useCallback(
+    (e) => {
+      e.preventDefault();
+      lastTouchAt.current = Date.now();
+      dodge();
+    },
+    [dodge]
+  );
+
+  // 모바일에서 터치 직후 브라우저가 호환성 때문에 합성 mouseenter/mousemove를
+  // 지연시켜(보통 300ms 전후) 한 번 더 쏘는 경우가 있어, 최근 터치 직후엔 무시
+  const dodgeFromMouse = useCallback(() => {
+    if (Date.now() - lastTouchAt.current < 600) return;
+    dodge();
+  }, [dodge]);
+
   // 마우스가 버튼에 직접 닿기 전, 근처(반경 90px 안)에만 들어와도 미리 도망감
   const PROXIMITY_RADIUS = 90;
   const handleCardMouseMove = useCallback(
@@ -660,9 +710,9 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
       const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
-      if (dist < PROXIMITY_RADIUS) dodge();
+      if (dist < PROXIMITY_RADIUS) dodgeFromMouse();
     },
-    [dodge]
+    [dodgeFromMouse]
   );
 
   const noStyle = {
@@ -706,14 +756,14 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
           <div ref={noBtnRef} style={noStyle} className="relative">
             {/* 버튼보다 한참 더 큰 투명 감지 영역 — 실제로 버튼에 닿기 전에 미리 도망감 */}
             <div
-              onMouseEnter={dodge}
-              onMouseMove={dodge}
-              onTouchStart={(e) => { e.preventDefault(); dodge(); }}
-              onTouchMove={(e) => { e.preventDefault(); dodge(); }}
+              onMouseEnter={dodgeFromMouse}
+              onMouseMove={dodgeFromMouse}
+              onTouchStart={dodgeFromTouch}
+              onTouchMove={dodgeFromTouch}
               className="absolute -inset-6"
             />
             <button
-              onClick={dodge}
+              onClick={dodgeFromMouse}
               className="relative px-10 py-3 rounded-xl btn-secondary text-gray-700 font-bold tracking-tighter text-lg select-none z-20"
             >
               아니오
