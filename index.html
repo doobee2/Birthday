@@ -340,7 +340,7 @@ var e,a,n="function"==typeof Symbol?Symbol:{},t=n.iterator||"@@iterator",r=n.toS
   html, body {
     margin: 0;
     padding: 0;
-    background-color: #EFF6FC; /* 매트한 단색 연하늘색 (그라데이션 없음) */
+    background-color: #EFF6FC;
     overflow-x: hidden;
     font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
   }
@@ -385,23 +385,27 @@ var e,a,n="function"==typeof Symbol?Symbol:{},t=n.iterator||"@@iterator",r=n.toS
     pointer-events: none;
     animation-name: fall-down;
     animation-timing-function: linear;
-    animation-fill-mode: forwards;
+    animation-fill-mode: both;
     z-index: 40;
   }
 
-  /* 선물상자 위치에서 화면 끝까지 팡팡 터지는 강아지 폭죽 연출 */
+  /* 선물상자 위치에서 사방으로 팡팡 터지는 강아지 폭죽 연출 */
   @keyframes burst-fall {
-    0% { transform: translate(0, 0) scale(0.2); opacity: 0; }
+    0% { transform: translate(-50%, -50%) translate(0, 0) scale(0.2); opacity: 0; }
     18% { opacity: 1; }
-    38% { transform: translate(var(--dx), var(--dy)) scale(1.2); opacity: 1; }
-    100% { transform: translate(var(--dx), calc(var(--dy) + 65vh)) scale(1); opacity: 0.85; }
+    38% { transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(1.2); opacity: 1; }
+    100% {
+      transform: translate(-50%, -50%) translate(calc(var(--dx) * 2.4), calc(var(--dy) * 2.4)) scale(1);
+      opacity: 0;
+    }
   }
   .burst-emoji {
     position: fixed;
     pointer-events: none;
     animation-name: burst-fall;
     animation-timing-function: cubic-bezier(0.15, 0.8, 0.25, 1);
-    animation-fill-mode: forwards;
+    animation-fill-mode: both;
+    opacity: 0; /* 애니메이션 시작 전(delay 중)에는 안 보이게 */
     z-index: 40;
   }
 
@@ -443,7 +447,8 @@ var e,a,n="function"==typeof Symbol?Symbol:{},t=n.iterator||"@@iterator",r=n.toS
 
   /* ===== 하트 낙하 (피날레) ===== */
   @keyframes heart-fall {
-    0% { transform: translateY(-10vh) scale(0.8) rotate(0deg); opacity: 1; }
+    0% { transform: translateY(-20vh) scale(0.8) rotate(0deg); opacity: 0; }
+    10% { opacity: 1; }
     100% { transform: translateY(110vh) scale(1.2) rotate(20deg); opacity: 0.7; }
   }
   .falling-heart {
@@ -452,7 +457,7 @@ var e,a,n="function"==typeof Symbol?Symbol:{},t=n.iterator||"@@iterator",r=n.toS
     pointer-events: none;
     animation-name: heart-fall;
     animation-timing-function: linear;
-    animation-fill-mode: forwards;
+    animation-fill-mode: both;
     z-index: 40;
   }
 
@@ -480,7 +485,7 @@ var e,a,n="function"==typeof Symbol?Symbol:{},t=n.iterator||"@@iterator",r=n.toS
      (매트한 단색만 사용 — 그라데이션 / 네온 광원 / 컬러 그림자 없음)
      ===================================================== */
   .bg-card { background-color: #ffffff; }
-  .bg-marquee { background-color: #0f172a; } /* gray-950 계열 매트 바 */
+  .bg-marquee { background-color: #0f172a; }
 
   /* 블루 팔레트 (Romantic Blue / Light Baby Blue / Skype Blue / Sierra Blue) */
   .btn-primary { background-color: #00AFF0; } /* Skype Blue — 강조 버튼 */
@@ -517,7 +522,7 @@ function TopHeader() {
         className="w-20 h-20 rounded-full object-cover"
       />
       <h1 className="mt-3 text-2xl font-bold tracking-tighter text-gray-800">
-        YEEVELY DAY
+        🎂YEVELY DAY🎉
       </h1>
     </div>
   );
@@ -587,10 +592,9 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
   const noBtnRef = useRef(null);
   const naturalRect = useRef(null); // 도망치기 전 "원래 자리" 좌표 (한 번만 측정해서 고정)
   const [offset, setOffset] = useState(null); // {dx, dy} — 원래 자리 기준 이동량
+  const [dodgeCount, setDodgeCount] = useState(0); // 아니오를 누르려고 시도한 횟수
 
-  // "아니오"는 항상 flex 레이아웃 안에 그대로 머물러 있고(position 변경 없음),
-  // transform: translate()로만 시각적으로 이동시킵니다.
-  // → 옆에 있는 "예" 버튼은 레이아웃 흐름이 절대 바뀌지 않으므로 움직이지 않습니다.
+  // "아니오"는 flex 흐름에 그대로 두고 transform으로만 이동 (옆 "예" 버튼 위치 안 흔들림)
   const dodge = useCallback(() => {
     const container = containerRef.current;
     const btn = noBtnRef.current;
@@ -610,6 +614,7 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
     const dx = minDx + Math.random() * Math.max(maxDx - minDx, 0);
     const dy = minDy + Math.random() * Math.max(maxDy - minDy, 0);
     setOffset({ dx, dy });
+    setDodgeCount((c) => c + 1);
   }, []);
 
   const noStyle = {
@@ -621,6 +626,7 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
   const handleYes = () => {
     naturalRect.current = null;
     setOffset(null); // 다음 질문에서는 다시 평범하게 시작
+    setDodgeCount(0);
     if (step === LOYALTY_NAMES.length - 1) {
       onComplete();
     } else {
@@ -631,13 +637,13 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
   return (
     <div key={step} className="card-enter w-full max-w-md mx-auto px-6">
       <div className="bg-card border border-gray-100 rounded-3xl p-8">
-        <h2 className="text-center text-xl font-bold tracking-tighter text-gray-800 leading-relaxed mb-8">
+        <h2 className="text-center text-xl font-bold tracking-tighter text-gray-800 leading-relaxed mb-6">
           본인은 '{current.name}'{current.particle} 좋아합니까?
         </h2>
 
         <div
           ref={containerRef}
-          className="relative w-full h-40 flex items-center justify-center gap-3"
+          className="relative w-full h-20 flex items-center justify-center gap-3"
         >
           <button
             onClick={handleYes}
@@ -657,6 +663,12 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
             아니오
           </button>
         </div>
+
+        {dodgeCount > 0 && (
+          <p className="text-center text-gray-400 text-sm mt-2">
+            도망친 횟수: {dodgeCount}번
+          </p>
+        )}
       </div>
     </div>
   );
@@ -784,17 +796,23 @@ function StageDogs({ onNext }) {
   const [exploded, setExploded] = useState(false);
   const [dogs, setDogs] = useState([]);
   const [showGift, setShowGift] = useState(false);
+  const giftBtnRef = useRef(null);
 
   const openGift = () => {
     if (exploded) return;
     setExploded(true);
 
-    // 선물상자 위치(화면 중앙 근처)에서 시작해 화면 끝까지 팡팡 터지듯 퍼짐
-    // 클릭할 때마다 매번 새로 무작위 생성 — 고정된 배치 없이 전부 동적으로 움직임
+    // 선물상자 버튼의 실제 화면 좌표(중심)를 측정해서, 딱 그 자리에서 터지도록 함
+    const btn = giftBtnRef.current;
+    const rect = btn ? btn.getBoundingClientRect() : null;
+    const originX = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const originY = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+
+    // 클릭할 때마다 매번 새로 무작위 생성 (고정 배치 없음)
     const items = [];
     for (let i = 0; i < 45; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const dist = 22 + Math.random() * 34; // 상자 근처 ~ 화면 가장자리까지
+      const dist = 90 + Math.random() * 220; // 상자 근처 ~ 화면 가장자리까지 (px)
       const dx = Math.cos(angle) * dist;
       const dy = Math.sin(angle) * dist;
       items.push({
@@ -803,10 +821,10 @@ function StageDogs({ onNext }) {
         size: 2.6 + Math.random() * 1.8,
         className: "burst-emoji",
         style: {
-          top: "42vh",
-          left: "50vw",
-          "--dx": dx + "vw",
-          "--dy": dy + "vh",
+          top: originY + "px",
+          left: originX + "px",
+          "--dx": dx + "px",
+          "--dy": dy + "px",
           animationDuration: 1.4 + Math.random() * 1 + "s",
           animationDelay: Math.random() * 1.5 + "s",
           animationIterationCount: "infinite", // 한 번 터지고 끝나지 않고 계속 반복해서 터짐
@@ -819,38 +837,43 @@ function StageDogs({ onNext }) {
   };
 
   return (
-    <div className="card-enter w-full max-w-md mx-auto px-6 relative">
+    <React.Fragment>
+      {/* card-enter 부모 밖에 둬야 position:fixed 기준이 뷰포트로 정상 적용됨 */}
       <FallingLayer items={dogs} />
 
-      <div className="bg-card border border-gray-100 rounded-3xl p-8 flex flex-col items-center relative overflow-hidden">
-        {!exploded && (
-          <h2 className="text-center text-lg font-bold tracking-tighter text-gray-800 mb-6">
-            선물 상자를 열어보세요
-          </h2>
-        )}
+      <div className="card-enter w-full max-w-md mx-auto px-6 relative">
+        <div className="bg-card border border-gray-100 rounded-3xl p-8 flex flex-col items-center relative overflow-hidden">
+          {!exploded && (
+            <h2 className="text-center text-lg font-bold tracking-tighter text-gray-800 mb-6">
+              선물 상자를 열어보세요
+            </h2>
+          )}
 
-        <button
-          onClick={exploded ? (showGift ? onNext : undefined) : openGift}
-          aria-label={exploded ? (showGift ? "다음으로" : "선물 상자") : "선물 상자 열기"}
-          className={
-            "gift-wiggle focus:outline-none transition-all duration-500 " +
-            (showGift
-              ? "text-9xl mt-2 relative z-40"
-              : exploded
-              ? "text-4xl mt-10 opacity-80 relative z-10 cursor-default"
-              : "text-8xl relative z-10")
-          }
-        >
-          🎁
-        </button>
+          <button
+            ref={giftBtnRef}
+            onClick={exploded ? (showGift ? onNext : undefined) : openGift}
+            aria-label={exploded ? (showGift ? "다음으로" : "선물 상자") : "선물 상자 열기"}
+            className={
+              "gift-wiggle focus:outline-none transition-all duration-500 " +
+              (showGift
+                ? "text-9xl mt-2 relative z-40"
+                : exploded
+                ? "text-4xl mt-10 opacity-80 relative z-10 cursor-default"
+                : "text-8xl relative z-10")
+            }
+          >
+            🎁
+          </button>
 
-        {showGift && (
-          <p className="text-gray-400 text-sm mt-4 animate-pulse">
-            마지막 선물상자를 열어보세요!
-          </p>
-        )}
+          {showGift && (
+            <p className="text-gray-400 text-sm mt-4 animate-pulse">
+              마지막 선물상자를 열어보세요!
+            </p>
+          )}
+        </div>
       </div>
 
+      {/* card-enter 부모 밖에 둬야 position:fixed 기준이 뷰포트로 정상 적용됨 */}
       {exploded && (
         <div className="fixed top-0 left-0 w-full bg-marquee py-3 overflow-hidden z-30">
           <div className="marquee-track text-white font-bold tracking-tighter text-xl">
@@ -858,14 +881,14 @@ function StageDogs({ onNext }) {
           </div>
         </div>
       )}
-    </div>
+    </React.Fragment>
   );
 }
 
 /* ==========================================================
    4단계: 선물상자 오픈 -> 하트 낙하 + 최종 문구
    ========================================================== */
-const HEART_EMOJIS = ["❤️", "💖", "💝", "💘"];
+const HEART_EMOJIS = ["🤍", "💙", "🩵"];
 
 function StageFinale() {
   const [hearts, setHearts] = useState([]);
@@ -911,8 +934,8 @@ function StageFinale() {
       )}
 
       {showFinalText && (
-        <p className="text-gray-400 text-center mt-6 text-base">
-          예빈아 생일 축하해!
+        <p className="text-gray-600 font-bold text-center mt-6 text-xl">
+          예빈아,생일축하해❤️
         </p>
       )}
 
