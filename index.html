@@ -616,11 +616,18 @@ function StageLoyaltyCheck({ onComplete, onNo }) {
   const containerRef = useRef(null);
   const noBtnRef = useRef(null);
   const naturalRect = useRef(null); // 도망치기 전 "원래 자리" 좌표 (한 번만 측정해서 고정)
+  const lastDodgeAt = useRef(0); // 짧은 시간 안에 중복 호출되는 것 방지용
   const [offset, setOffset] = useState(null); // {dx, dy} — 원래 자리 기준 이동량
   const [dodgeCount, setDodgeCount] = useState(0); // 아니오를 누르려고 시도한 횟수
 
   // "아니오"는 flex 흐름에 그대로 두고 transform으로만 이동 (옆 "예" 버튼 위치 안 흔들림)
   const dodge = useCallback(() => {
+    // mousemove/touchmove는 짧은 시간에 여러 번 연달아 발생하므로,
+    // 250ms 안의 재호출은 "같은 시도"로 보고 무시 (카운트 중복 방지)
+    const now = Date.now();
+    if (now - lastDodgeAt.current < 250) return;
+    lastDodgeAt.current = now;
+
     const container = containerRef.current;
     const btn = noBtnRef.current;
     if (!container || !btn) return;
@@ -1034,7 +1041,9 @@ function App() {
         {stage === 4 && <StageFinale />}
       </div>
 
-      <div className="pb-24" />
+      <p className="text-gray-300 text-xs text-center pb-6">
+        © 2026 HAPPY BIRTHDAY MY FRIEND
+      </p>
     </div>
   );
 }
